@@ -1,0 +1,28 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "college-campus-b9041",
+          "appId": "1:43044423401:android:5c81dc20eb300be81d5278",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "college-campus-b9041",
+          "configurations": {
+            "android": "1:43044423401:android:5c81dc20eb300be81d5278",
+            "ios": "1:43044423401:ios:7c6db9446b85dd461d5278",
+            "macos": "1:43044423401:ios:7c6db9446b85dd461d5278",
+            "web": "1:43044423401:web:35b2169fc338ef7d1d5278",
+            "windows": "1:43044423401:web:476914b918dc97761d5278"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}

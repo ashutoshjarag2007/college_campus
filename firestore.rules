@@ -1,0 +1,119 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function isAdmin() {
+      return request.auth != null && userDoc().role == 'admin';
+    }
+    // Only approved CLASS teachers may approve/reject students.
+    // Docs without a `type` field (created before this feature) are
+    // treated as class teachers.
+    function isApprovedClassTeacher() {
+      return request.auth != null &&
+        userDoc().role == 'teacher' &&
+        userDoc().status == 'approved' &&
+        (!userDoc().keys().hasAny(['type']) ||
+         userDoc().type == 'classTeacher');
+    }
+
+    function isTeacher() {
+      return request.auth != null && userDoc().role == 'teacher';
+    }
+    function isStudent() {
+      return request.auth != null && userDoc().role == 'student';
+    }
+    // Teachers may write attendance only for classes assigned to them:
+    // class teachers -> their year+division; subject teachers -> their
+    // divisions list.
+    function teachesClass(data) {
+      return isTeacher() && (
+        ((!userDoc().keys().hasAny(['type']) ||
+          userDoc().type == 'classTeacher') &&
+         data.year == userDoc().year &&
+         data.division == userDoc().division) ||
+        (userDoc().type == 'subjectTeacher' &&
+         userDoc().divisions.hasAny([data.division]))
+      );
+    }
+
+    match /attendance/{id} {
+      // Students read only their own records; teachers/admins read all
+      // (teacher queries are scoped client-side to their class).
+      allow read: if request.auth != null && (
+        isAdmin() || isTeacher() ||
+        request.auth.uid == resource.data.studentUid
+      );
+      allow create, update: if isAdmin() ||
+        (teachesClass(request.resource.data) &&
+         request.resource.data.teacherUid == request.auth.uid);
+      allow delete: if false;
+    }
+
+    match /attendance_requests/{id} {
+      allow read: if request.auth != null && (
+        isAdmin() || isTeacher() ||
+        request.auth.uid == resource.data.studentUid
+      );
+      // Students create only their own pending request.
+      allow create: if isStudent() &&
+        request.resource.data.studentUid == request.auth.uid &&
+        request.resource.data.status == 'pending';
+      // Teachers may only change status/remark fields.
+      allow update: if isAdmin() ||
+        (isTeacher() &&
+         request.resource.data.diff(resource.data).affectedKeys()
+           .hasOnly(['status', 'teacherUid', 'teacherRemark', 'updatedAt']));
+      allow delete: if false;
+    }
+
+    match /notifications/{id} {
+      allow read: if request.auth != null &&
+        request.auth.uid == resource.data.userUid;
+      allow update: if request.auth != null &&
+        request.auth.uid == resource.data.userUid;
+      // Only teachers/admins create notifications (e.g. on request
+      // status change).
+      allow create: if isAdmin() || isTeacher();
+      allow delete: if false;
+    }
+
+    match /attendance_reports/{id} {
+      allow read: if request.auth != null && (isAdmin() || isTeacher());
+      allow create: if request.auth != null && (isAdmin() || isTeacher());
+      allow update, delete: if false;
+    }
+
+    match /users/{uid} {
+      // Any signed-in user can read profiles (needed for dashboards/queries).
+      allow read: if request.auth != null;
+
+      // Users may only create their own profile, always as pending.
+      allow create: if request.auth != null &&
+        request.auth.uid == uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.role in ['student', 'teacher'];
+
+      // Students may update only their own name/mobile fields.
+      allow update: if request.auth != null && (
+        (request.auth.uid == uid &&
+         request.resource.data.diff(resource.data).affectedKeys()
+           .hasOnly(['name', 'mobile'])) ||
+        (isAdmin() &&
+         resource.data.role == 'teacher' &&
+         request.resource.data.diff(resource.data).affectedKeys()
+           .hasOnly(['status'])) ||
+        (isApprovedClassTeacher() &&
+         resource.data.role == 'student' &&
+         resource.data.year == userDoc().year &&
+         resource.data.division == userDoc().division &&
+         request.resource.data.diff(resource.data).affectedKeys()
+           .hasOnly(['status']))
+      );
+
+      allow delete: if false;
+    }
+  }
+}
