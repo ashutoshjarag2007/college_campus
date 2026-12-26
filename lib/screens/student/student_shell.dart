@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:college_campus/l10n/app_localizations.dart';
 import 'package:college_campus/models/app_user.dart';
 import 'package:college_campus/screens/student/home_tab.dart';
 import 'package:college_campus/screens/student/my_attendance_tab.dart';
@@ -6,6 +7,7 @@ import 'package:college_campus/screens/student/reports_tab.dart';
 import 'package:college_campus/screens/student/requests_tab.dart';
 import 'package:college_campus/screens/student/profile_tab.dart';
 import 'package:college_campus/screens/student/widgets.dart';
+import 'package:college_campus/screens/settings_screen.dart';
 import 'package:college_campus/widgets/logout_dialog.dart';
 
 /// Student dashboard shell: bottom navigation on phones/tablets,
@@ -21,13 +23,18 @@ class StudentShell extends StatefulWidget {
 class _StudentShellState extends State<StudentShell> {
   int _index = 0;
 
-  static const _destinations = [
-    _Dest('Home', Icons.home_outlined, Icons.home),
-    _Dest('My Attendance', Icons.fact_check_outlined, Icons.fact_check),
-    _Dest('Reports', Icons.bar_chart_outlined, Icons.bar_chart),
-    _Dest('Requests', Icons.assignment_outlined, Icons.assignment),
-    _Dest('Profile', Icons.person_outline, Icons.person),
-  ];
+  List<_Dest> _destinations(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return [
+      _Dest(l10n.home, Icons.home_outlined, Icons.home),
+      _Dest(l10n.myAttendance, Icons.fact_check_outlined,
+          Icons.fact_check),
+      _Dest(l10n.reports, Icons.bar_chart_outlined, Icons.bar_chart),
+      _Dest(l10n.requests, Icons.assignment_outlined,
+          Icons.assignment),
+      _Dest(l10n.profile, Icons.person_outline, Icons.person),
+    ];
+  }
 
   List<Widget> get _pages => [
         HomeTab(user: widget.user),
@@ -43,14 +50,26 @@ class _StudentShellState extends State<StudentShell> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.of(context).size.width >= 900;
+    final destinations = _destinations(context);
 
     final body = IndexedStack(index: _index, children: _pages);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: const Text('College Connect'),
+        title: Text(AppLocalizations.of(context).appName),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'Settings',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    SettingsScreen(userName: widget.user.name),
+              ),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.logout),
             tooltip: 'Logout',
@@ -62,7 +81,7 @@ class _StudentShellState extends State<StudentShell> {
           ? Row(
               children: [
                 _Sidebar(
-                  destinations: _destinations,
+                  destinations: destinations,
                   selected: _index,
                   onSelect: (i) => setState(() => _index = i),
                   user: widget.user,
@@ -78,7 +97,7 @@ class _StudentShellState extends State<StudentShell> {
               selectedIndex: _index,
               onDestinationSelected: (i) => setState(() => _index = i),
               destinations: [
-                for (final d in _destinations)
+                for (final d in destinations)
                   NavigationDestination(
                     icon: Icon(d.icon),
                     selectedIcon: Icon(d.selectedIcon,

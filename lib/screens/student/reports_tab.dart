@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:college_campus/models/app_user.dart';
 import 'package:college_campus/models/attendance.dart';
 import 'package:college_campus/services/attendance_service.dart';
+import 'package:college_campus/services/pdf_report_service.dart';
 import 'package:college_campus/screens/student/widgets.dart';
+import 'package:college_campus/utils/file_export.dart';
 
 /// Monthly attendance report: month-wise chart + per-month detail.
 class ReportsTab extends StatefulWidget {
@@ -15,6 +17,32 @@ class ReportsTab extends StatefulWidget {
 
 class _ReportsTabState extends State<ReportsTab> {
   String? _selectedMonth; // 'yyyy-MM'
+  bool _exporting = false;
+
+  Future<void> _exportPdf(List<AttendanceRecord> records) async {
+    setState(() => _exporting = true);
+    try {
+      final bytes = await PdfReportService.studentReport(
+        user: widget.user,
+        records: records,
+      );
+      final name =
+          'attendance_${widget.user.rollNo ?? widget.user.uid}_report';
+      await shareOrDownload(
+          bytes, '$name.pdf', 'application/pdf');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Report ready.')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Failed: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +96,37 @@ class _ReportsTabState extends State<ReportsTab> {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            // Personal PDF report download
+            FadeSlideIn(
+              child: Card(
+                child: ListTile(
+                  leading: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: AppColors.absent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.picture_as_pdf,
+                        color: AppColors.absent),
+                  ),
+                  title: const Text('Download PDF Report',
+                      style:
+                          TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: const Text(
+                      'Personal attendance report (all records)'),
+                  trailing: _exporting
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2))
+                      : const Icon(Icons.download),
+                  onTap: _exporting ? null : () => _exportPdf(records),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             FadeSlideIn(
               child: Card(
                 child: Padding(

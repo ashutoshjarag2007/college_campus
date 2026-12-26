@@ -44,10 +44,19 @@ dependencies:
   share_plus: ^13.3.1
   cross_file: ^0.3.5+5
   web: ^1.1.2
+  shared_preferences: ^2.5.6
+  local_auth: ^3.0.4
+  firebase_storage: ^14.2.0
+  image_picker: ^1.2.4
+  intl: ^0.20.3
+  flutter_localizations:
+    sdk: flutter
+  image: ^4.3.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_launcher_icons: ^0.14.4
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
@@ -61,6 +70,7 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  generate: true
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
@@ -97,3 +107,10 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon/app_icon.png"
+  adaptive_icon_background: "#2563EB"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"

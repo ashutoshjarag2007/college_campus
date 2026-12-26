@@ -1,6 +1,12 @@
+import 'dart:typed_data';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:college_campus/models/app_user.dart';
 import 'package:college_campus/services/auth_service.dart';
+import 'package:college_campus/services/profile_photo_service.dart';
+import 'package:college_campus/screens/settings_screen.dart';
 import 'package:college_campus/screens/student/widgets.dart';
 
 /// Student profile: view details, edit permitted fields
@@ -21,6 +27,143 @@ class _ProfileTabState extends State<ProfileTab> {
     final now = DateTime.now();
     final start = now.month >= 6 ? now.year : now.year - 1;
     return '$start-${(start + 1) % 100}';
+  }
+
+  bool _uploadingPhoto = false;
+
+  Future<void> _changePhoto() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Update Profile Photo',
+                  style: TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.bold)),
+            ),
+            if (!kIsWeb)
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Take Photo'),
+                onTap: () => Navigator.pop(ctx, 'camera'),
+              ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose From Gallery'),
+              onTap: () => Navigator.pop(ctx, 'gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline,
+                  color: Colors.red),
+              title: const Text('Remove Current Photo',
+                  style: TextStyle(color: Colors.red)),
+              onTap: () => Navigator.pop(ctx, 'remove'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.close),
+              title: const Text('Cancel'),
+              onTap: () => Navigator.pop(ctx),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+
+    if (choice == 'remove') {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Remove Photo?'),
+          content: const Text(
+              'Your profile photo will be removed.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Remove')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      setState(() => _uploadingPhoto = true);
+      try {
+        await ProfilePhotoService.instance.deleteRemote(_user.uid);
+        await AuthService.updateOwnFields(
+            _user.uid, {'photoUrl': FieldValue.delete()});
+        _toast('Photo removed.');
+      } catch (e) {
+        _toast('Failed: $e');
+      } finally {
+        if (mounted) setState(() => _uploadingPhoto = false);
+      }
+      return;
+    }
+
+    // Pick → compress → upload with progress.
+    setState(() => _uploadingPhoto = true);
+    try {
+      final raw = await ProfilePhotoService.instance
+          .pickImage(camera: choice == 'camera');
+      if (raw == null) return; // user cancelled picker
+      final compressed = ProfilePhotoService.instance.compress(raw);
+      if (compressed == null) {
+        _toast('Could not read that image. Try JPG/PNG.');
+        return;
+      }
+      if (!mounted) return;
+      // ignore: use_build_context_synchronously
+      final url = await _uploadWithProgress(compressed);
+      if (url == null) return;
+      await AuthService.updateOwnFields(
+          _user.uid, {'photoUrl': url});
+      _toast('Profile photo updated.');
+    } catch (e) {
+      _toast('Upload failed: $e');
+    } finally {
+      if (mounted) setState(() => _uploadingPhoto = false);
+    }
+  }
+
+  /// Shows a progress dialog while uploading; returns the URL or null.
+  Future<String?> _uploadWithProgress(Uint8List bytes) async {
+    String? result;
+    Object? error;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => const AlertDialog(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 12),
+            Text('Uploading photo…'),
+          ],
+        ),
+      ),
+    );
+    try {
+      result = await ProfilePhotoService.instance
+          .upload(uid: _user.uid, bytes: bytes);
+    } catch (e) {
+      error = e;
+    }
+    if (mounted) Navigator.of(context).pop();
+    if (error != null) throw error;
+    return result;
+  }
+
+  void _toast(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _editProfile() async {
@@ -98,21 +241,85 @@ class _ProfileTabState extends State<ProfileTab> {
               padding: const EdgeInsets.all(24),
               child: Column(
                 children: [
-                  CircleAvatar(
-                    radius: 44,
-                    backgroundColor: AppColors.primary
-                        .withValues(alpha: 0.1),
-                    child: Text(
-                      _user.name.isNotEmpty
-                          ? _user.name[0].toUpperCase()
-                          : '?',
-                      style: const TextStyle(
-                          fontSize: 34,
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.bold),
-                    ),
+                  // Avatar with live photoUrl + camera badge
+                  StreamBuilder<DocumentSnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('users')
+                        .doc(_user.uid)
+                        .snapshots(),
+                    builder: (context, snap) {
+                      String? photoUrl;
+                      if (snap.hasData) {
+                        final d = snap.data!.data();
+                        if (d is Map) {
+                          photoUrl = d['photoUrl'] as String?;
+                        }
+                      } else {
+                        photoUrl = _user.photoUrl;
+                      }
+                      final hasPhoto =
+                          photoUrl != null && photoUrl.isNotEmpty;
+                      return Stack(
+                        children: [
+                          CircleAvatar(
+                            radius: 44,
+                            backgroundColor: AppColors.primary
+                                .withValues(alpha: 0.1),
+                            backgroundImage: hasPhoto
+                                ? NetworkImage(photoUrl)
+                                : null,
+                            child: !hasPhoto
+                                ? Text(
+                                    _user.name.isNotEmpty
+                                        ? _user.name[0].toUpperCase()
+                                        : '?',
+                                    style: const TextStyle(
+                                        fontSize: 34,
+                                        color: AppColors.primary,
+                                        fontWeight: FontWeight.bold),
+                                  )
+                                : null,
+                          ),
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: _uploadingPhoto
+                                ? const SizedBox(
+                                    width: 30,
+                                    height: 30,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2))
+                                : GestureDetector(
+                                    onTap: _changePhoto,
+                                    child: Container(
+                                      width: 30,
+                                      height: 30,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primary,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                            color: Colors.white,
+                                            width: 2),
+                                      ),
+                                      child: const Icon(
+                                          Icons.camera_alt,
+                                          size: 15,
+                                          color: Colors.white),
+                                    ),
+                                  ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: _uploadingPhoto ? null : _changePhoto,
+                    icon: const Icon(Icons.photo_camera_outlined,
+                        size: 18),
+                    label: const Text('Change Profile Photo'),
+                  ),
+                  const SizedBox(height: 4),
                   Text(_user.name,
                       style: Theme.of(context)
                           .textTheme
@@ -204,6 +411,27 @@ class _ProfileTabState extends State<ProfileTab> {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        FadeSlideIn(
+          delay: const Duration(milliseconds: 220),
+          child: Card(
+            child: ListTile(
+              leading: const Icon(Icons.settings_outlined,
+                  color: AppColors.primary),
+              title: const Text('Settings'),
+              subtitle: const Text(
+                  'Theme, language, session & security'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      SettingsScreen(userName: _user.name),
+                ),
               ),
             ),
           ),

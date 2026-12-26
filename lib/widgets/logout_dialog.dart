@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:college_campus/l10n/app_localizations.dart';
 import 'package:college_campus/services/auth_service.dart';
 import 'package:college_campus/screens/role_selection_screen.dart';
 import 'package:college_campus/screens/student/widgets.dart'
@@ -94,8 +95,8 @@ class LogoutConfirmationDialog extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text(
-                    'Are you sure you want to logout?',
+                  Text(
+                    AppLocalizations.of(context).areYouSureLogout,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white,
@@ -111,8 +112,7 @@ class LogoutConfirmationDialog extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
               child: Text(
-                'You will need to sign in again to access your '
-                'College Connect account.',
+                AppLocalizations.of(context).logoutMessage,
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
@@ -137,9 +137,9 @@ class LogoutConfirmationDialog extends StatelessWidget {
                           color: Colors.grey.shade100,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Center(
+                        child: Center(
                           child: Text(
-                            'Cancel',
+                            AppLocalizations.of(context).cancel,
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
                               color: Colors.black87,
@@ -167,9 +167,9 @@ class LogoutConfirmationDialog extends StatelessWidget {
                             ),
                           ],
                         ),
-                        child: const Center(
+                        child: Center(
                           child: Text(
-                            'Yes, Logout',
+                            AppLocalizations.of(context).yesLogout,
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               color: Colors.white,

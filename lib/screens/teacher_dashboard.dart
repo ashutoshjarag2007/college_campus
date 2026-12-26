@@ -6,6 +6,7 @@ import 'package:college_campus/screens/attendance/attendance_tab.dart';
 import 'package:college_campus/screens/attendance/requests_tab.dart';
 import 'package:college_campus/screens/attendance/reports_screen.dart';
 import 'package:college_campus/widgets/logout_dialog.dart';
+import 'package:college_campus/screens/settings_screen.dart';
 
 class TeacherDashboard extends StatelessWidget {
   final AppUser user;
@@ -41,6 +42,17 @@ class TeacherDashboard extends StatelessWidget {
                 context,
                 MaterialPageRoute(
                   builder: (_) => AttendanceReportsScreen(actor: user),
+                ),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.settings_outlined),
+              tooltip: 'Settings',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      SettingsScreen(userName: user.name),
                 ),
               ),
             ),

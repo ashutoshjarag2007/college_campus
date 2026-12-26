@@ -1,4 +1,3 @@
-import 'dart:js_interop';
 import 'dart:typed_data';
 
 import 'package:excel/excel.dart' hide Border;
@@ -8,11 +7,11 @@ import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart' as pw;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
-import 'package:web/web.dart' as web;
 import 'package:college_campus/models/app_user.dart';
 import 'package:college_campus/models/attendance.dart';
 import 'package:college_campus/services/attendance_service.dart';
 import 'package:college_campus/services/auth_service.dart';
+import 'package:college_campus/utils/file_export.dart';
 
 /// Division-wise attendance report: filter by department, year,
 /// division and date range; shows totals, per-student percentages,
@@ -282,18 +281,8 @@ class _AttendanceReportsScreenState
   }
 
   /// Triggers a browser file download (web only).
-  void _downloadWeb(Uint8List bytes, String fileName, String mime) {
-    final blob = web.Blob([bytes.toJS].toJS);
-    final url = web.URL.createObjectURL(blob);
-    final anchor = web.HTMLAnchorElement()
-      ..href = url
-      ..download = fileName
-      ..style.display = 'none';
-    web.document.body?.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    web.URL.revokeObjectURL(url);
-  }
+  void _downloadWeb(Uint8List bytes, String fileName, String mime) =>
+      downloadWeb(bytes, fileName, mime);
 
   Future<void> _export(String kind) async {
     try {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:college_campus/l10n/app_localizations.dart';
 import 'package:college_campus/models/app_user.dart';
 import 'package:college_campus/services/auth_service.dart';
 import 'package:college_campus/screens/role_selection_screen.dart'
@@ -38,8 +39,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
       widget.role == UserRole.teacher &&
       _teacherType == TeacherType.subjectTeacher;
 
-  String get _roleName => widget.role.name[0].toUpperCase() +
-      widget.role.name.substring(1);
+  String _roleName(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return switch (widget.role) {
+      UserRole.admin => l10n.admin,
+      UserRole.teacher => l10n.teacher,
+      UserRole.student => l10n.student,
+    };
+  }
 
   @override
   void dispose() {
@@ -80,8 +87,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Registration submitted. Awaiting approval.')),
+        SnackBar(
+            content: Text(AppLocalizations.of(context).registrationSubmitted)),
       );
       Navigator.pop(context);
     } catch (e) {
@@ -96,8 +103,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text('$_roleName Registration')),
+      appBar: AppBar(title: Text(l10n.roleRegistration(_roleName(context)))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
@@ -144,36 +152,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   TextFormField(
                     controller: _emailCtrl,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      prefixIcon: Icon(Icons.email_outlined),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l10n.email,
+                      prefixIcon: const Icon(Icons.email_outlined),
+                      border: const OutlineInputBorder(),
                     ),
                     validator: (v) =>
-                        (v == null || !v.contains('@')) ? 'Enter valid email' : null,
+                        (v == null || !v.contains('@')) ? l10n.enterValidEmail : null,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _nameCtrl,
                     decoration: InputDecoration(
-                      labelText: _isStudent ? 'Full Name' : 'Teacher Name',
+                      labelText: _isStudent ? l10n.fullName : l10n.teacherName,
                       prefixIcon: const Icon(Icons.person_outline),
                       border: const OutlineInputBorder(),
                     ),
                     validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Enter name' : null,
+                        (v == null || v.trim().isEmpty) ? l10n.enterName : null,
                   ),
                   if (_isStudent) ...[
                     const SizedBox(height: 16),
                     TextFormField(
                       controller: _rollNoCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'College Roll No',
-                        prefixIcon: Icon(Icons.badge_outlined),
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: l10n.rollNo,
+                        prefixIcon: const Icon(Icons.badge_outlined),
+                        border: const OutlineInputBorder(),
                       ),
                       validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Enter roll number'
+                          ? l10n.enterRollNo
                           : null,
                     ),
                   ],
@@ -298,7 +306,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     controller: _passCtrl,
                     obscureText: _obscure,
                     decoration: InputDecoration(
-                      labelText: 'Password',
+                      labelText: l10n.password,
                       prefixIcon: const Icon(Icons.lock_outline),
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
@@ -310,20 +318,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                     ),
                     validator: (v) => (v == null || v.length < 6)
-                        ? 'Min 6 characters'
+                        ? l10n.minChars
                         : null,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _confirmCtrl,
                     obscureText: _obscure,
-                    decoration: const InputDecoration(
-                      labelText: 'Confirm Password',
+                    decoration: InputDecoration(
+                      labelText: l10n.confirmPassword,
                       prefixIcon: Icon(Icons.lock_outline),
                       border: OutlineInputBorder(),
                     ),
                     validator: (v) => v != _passCtrl.text
-                        ? 'Passwords do not match'
+                        ? l10n.passwordsMismatch
                         : null,
                   ),
                   const SizedBox(height: 24),
@@ -334,7 +342,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             height: 20,
                             width: 20,
                             child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('Register'),
+                        : Text(l10n.register),
                   ),
                   const SizedBox(height: 8),
                   Text(

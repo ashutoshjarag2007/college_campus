@@ -4,6 +4,7 @@ import 'package:college_campus/models/app_user.dart';
 import 'package:college_campus/services/auth_service.dart';
 import 'package:college_campus/screens/attendance/reports_screen.dart';
 import 'package:college_campus/widgets/logout_dialog.dart';
+import 'package:college_campus/screens/settings_screen.dart';
 
 class AdminDashboard extends StatelessWidget {
   const AdminDashboard({super.key});
@@ -28,6 +29,16 @@ class AdminDashboard extends StatelessWidget {
                 MaterialPageRoute(
                   builder: (_) =>
                       const AttendanceReportsScreen(adminMode: true),
+                ),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.settings_outlined),
+              tooltip: 'Settings',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const SettingsScreen(userName: 'Admin'),
                 ),
               ),
             ),

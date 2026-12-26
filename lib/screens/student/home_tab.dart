@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:college_campus/models/app_user.dart';
 import 'package:college_campus/models/attendance.dart';
+import 'package:college_campus/services/attendance_analytics.dart';
 import 'package:college_campus/services/attendance_service.dart';
 import 'package:college_campus/screens/student/widgets.dart';
 import 'package:college_campus/screens/student/history_page.dart';
+import 'package:college_campus/screens/student/calendar_page.dart';
+import 'package:college_campus/screens/student/prediction_page.dart';
+import 'package:college_campus/screens/student/requests_tab.dart';
 
 class HomeTab extends StatelessWidget {
   final AppUser user;
@@ -26,6 +30,7 @@ class HomeTab extends StatelessWidget {
             : <AttendanceRecord>[];
         final stats = AttendanceStats.of(records.map((r) => r.status));
         final pct = stats.percentage;
+        final warning = _lowAttendanceWarning(records, stats);
 
         return ListView(
           padding: const EdgeInsets.all(16),
@@ -143,33 +148,73 @@ class HomeTab extends StatelessWidget {
             ),
             const SizedBox(height: 20),
 
+            // Low-attendance warning banner
+            if (warning != null) ...[
+              FadeSlideIn(
+                delay: const Duration(milliseconds: 120),
+                child: _warningBanner(warning),
+              ),
+              const SizedBox(height: 16),
+            ],
+
             // Quick actions
             FadeSlideIn(
               delay: const Duration(milliseconds: 160),
-              child: Row(
+              child: GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 2.4,
                 children: [
-                  Expanded(
-                    child: _quickAction(
+                  _quickAction(
+                    context,
+                    icon: Icons.history,
+                    label: 'History',
+                    color: AppColors.accent,
+                    onTap: () => Navigator.push(
                       context,
-                      icon: Icons.history,
-                      label: 'History',
-                      color: AppColors.accent,
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => HistoryPage(user: user)),
-                      ),
+                      MaterialPageRoute(
+                          builder: (_) => HistoryPage(user: user)),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _quickAction(
+                  _quickAction(
+                    context,
+                    icon: Icons.calendar_month,
+                    label: 'Calendar',
+                    color: AppColors.primary,
+                    onTap: () => Navigator.push(
                       context,
-                      icon: Icons.assignment,
-                      label: 'Requests',
-                      color: AppColors.pending,
-                      onTap: () {},
-                      badge: true,
+                      MaterialPageRoute(
+                          builder: (_) => CalendarPage(user: user)),
+                    ),
+                  ),
+                  _quickAction(
+                    context,
+                    icon: Icons.trending_up,
+                    label: 'Prediction',
+                    color: AppColors.secondary,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) =>
+                              PredictionPage(user: user)),
+                    ),
+                  ),
+                  _quickAction(
+                    context,
+                    icon: Icons.assignment,
+                    label: 'Requests',
+                    color: AppColors.pending,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => Scaffold(
+                          appBar: AppBar(title: const Text('Requests')),
+                          body: RequestsTab(user: user),
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -245,6 +290,51 @@ class HomeTab extends StatelessWidget {
     );
   }
 
+  /// Returns a warning message when overall attendance is below 75%
+  /// or any subject is below 65%.
+  String? _lowAttendanceWarning(
+      List<AttendanceRecord> records, AttendanceStats overall) {
+    if (overall.total == 0) return null;
+    if (overall.percentage <
+        AttendanceAnalytics.requiredPercent) {
+      return 'Your overall attendance is ${overall.percentage.toStringAsFixed(0)}%. '
+          'Please attend upcoming lectures regularly to reach '
+          '${AttendanceAnalytics.requiredPercent.toStringAsFixed(0)}%.';
+    }
+    final low = AttendanceAnalytics.belowThreshold(
+        AttendanceAnalytics.subjectStats(records),
+        threshold: AttendanceAnalytics.warningPercent);
+    if (low.isNotEmpty) {
+      final s = low.first;
+      return '${s.key}: ${s.value.percentage.toStringAsFixed(0)}% — '
+          'below the required 75%. Attend upcoming lectures regularly.';
+    }
+    return null;
+  }
+
+  Widget _warningBanner(String message) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.pending.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+            color: AppColors.pending.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.warning_amber_rounded,
+              color: AppColors.pending),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(message,
+                style: const TextStyle(fontSize: 13)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Color _statusColor(String s) => s == 'present'
       ? AppColors.success
       : s == 'absent'
@@ -278,8 +368,7 @@ class HomeTab extends StatelessWidget {
       {required IconData icon,
       required String label,
       required Color color,
-      VoidCallback? onTap,
-      bool badge = false}) {
+      VoidCallback? onTap}) {
     return Pressable(
       onTap: onTap,
       child: Container(
@@ -310,22 +399,32 @@ class HomeTab extends StatelessWidget {
 }
 
 /// Notification bell with animated unread badge; opens a dialog
-/// listing recent notifications.
-class _NotificationBell extends StatelessWidget {
+/// listing recent notifications. Caches the last snapshot so the
+/// badge doesn't flicker while the stream re-emits.
+class _NotificationBell extends StatefulWidget {
   final AppUser user;
   const _NotificationBell({required this.user});
 
   @override
+  State<_NotificationBell> createState() => _NotificationBellState();
+}
+
+class _NotificationBellState extends State<_NotificationBell> {
+  List<AppNotification> _last = const [];
+
+  @override
   Widget build(BuildContext context) {
     return StreamBuilder(
-      stream: AttendanceService.notificationsStream(user.uid),
+      stream:
+          AttendanceService.notificationsStream(widget.user.uid),
       builder: (context, snap) {
-        final unread = snap.hasData
-            ? snap.data!.docs
-                .where((d) =>
-                    (d.data() as Map?)?['read'] != true)
-                .length
-            : 0;
+        if (snap.hasData) {
+          _last = snap.data!.docs
+              .map(AppNotification.fromDoc)
+              .toList();
+        }
+        final notifs = _last;
+        final unread = notifs.where((n) => !n.read).length;
         return Badge(
           isLabelVisible: unread > 0,
           label: Text('$unread'),
@@ -358,15 +457,19 @@ class _NotificationBell extends StatelessWidget {
             Expanded(
               child: StreamBuilder(
                 stream:
-                    AttendanceService.notificationsStream(user.uid),
+                    AttendanceService.notificationsStream(widget.user.uid),
                 builder: (context, snap) {
-                  if (!snap.hasData) {
+                  final notifs = snap.hasData
+                      ? snap.data!.docs
+                          .map(AppNotification.fromDoc)
+                          .toList()
+                      : _last;
+                  if (notifs.isEmpty &&
+                      snap.connectionState ==
+                          ConnectionState.waiting) {
                     return const Center(
                         child: CircularProgressIndicator());
                   }
-                  final notifs = snap.data!.docs
-                      .map(AppNotification.fromDoc)
-                      .toList();
                   if (notifs.isEmpty) {
                     return const Center(
                         child: Text('No notifications.'));

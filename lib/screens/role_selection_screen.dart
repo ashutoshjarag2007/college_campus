@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:college_campus/l10n/app_localizations.dart';
 import 'package:college_campus/models/app_user.dart';
 import 'package:college_campus/screens/login_screen.dart';
 
@@ -12,6 +13,7 @@ class RoleSelectionScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -59,8 +61,8 @@ class RoleSelectionScreen extends StatelessWidget {
                           color: Colors.white.withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: const Text(
-                          'College Connect',
+                        child: Text(
+                          l10n.appName,
                           style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
@@ -73,31 +75,31 @@ class RoleSelectionScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 28),
                 Text(
-                  'Select your role to continue',
+                  l10n.selectRole,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 16),
                 _RoleButton(
                   icon: Icons.admin_panel_settings,
-                  label: 'Admin',
-                  subtitle: 'Approve teachers & view reports',
+                  label: l10n.admin,
+                  subtitle: l10n.adminSubtitle,
                   color: Colors.red.shade700,
                   onTap: () => _openLogin(context, UserRole.admin),
                 ),
                 const SizedBox(height: 14),
                 _RoleButton(
                   icon: Icons.co_present,
-                  label: 'Teacher',
-                  subtitle: 'Mark attendance & manage requests',
+                  label: l10n.teacher,
+                  subtitle: l10n.teacherSubtitle,
                   color: Colors.blue.shade700,
                   onTap: () => _openLogin(context, UserRole.teacher),
                 ),
                 const SizedBox(height: 14),
                 _RoleButton(
                   icon: Icons.person,
-                  label: 'Student',
-                  subtitle: 'Register & track your attendance',
+                  label: l10n.student,
+                  subtitle: l10n.studentSubtitle,
                   color: Colors.green.shade700,
                   onTap: () => _openLogin(context, UserRole.student),
                 ),

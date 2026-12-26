@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:college_campus/models/app_user.dart';
+import 'package:college_campus/services/push_service.dart';
+import 'package:college_campus/services/session_service.dart';
 
 class AuthService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -91,10 +93,21 @@ class AuthService {
       await _auth.signOut();
       throw Exception('No user profile found. Contact admin.');
     }
+    // Track this device session + register the FCM token (best effort).
+    try {
+      await SessionService.instance.startSession(user.uid);
+      // ignore: unawaited_futures
+      PushService.instance.registerForUser(user.uid);
+    } catch (_) {}
     return user;
   }
 
-  static Future<void> signOut() => _auth.signOut();
+  static Future<void> signOut() async {
+    try {
+      await SessionService.instance.endSession();
+    } catch (_) {}
+    await _auth.signOut();
+  }
 
   /// Students may update only their own contact fields.
   static Future<void> updateProfile({
@@ -106,6 +119,12 @@ class AuthService {
         if (name != null) 'name': name.trim(),
         if (mobile != null) 'mobile': mobile.trim(),
       });
+
+  /// Self-service profile fields allowed by security rules:
+  /// name, mobile, photoUrl, preferredLanguage, fcmTokens.
+  static Future<void> updateOwnFields(
+          String uid, Map<String, dynamic> fields) =>
+      _db.collection('users').doc(uid).update(fields);
 
   static Future<void> setStatus(String uid, UserStatus status) =>
       _db.collection('users').doc(uid).update({'status': status.name});

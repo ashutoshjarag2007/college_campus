@@ -19,7 +19,17 @@ service cloud.firestore {
          userDoc().type == 'classTeacher');
     }
 
+    // Approved teachers only — pending/rejected teacher accounts must
+    // not read or write academic data.
     function isTeacher() {
+      return request.auth != null &&
+        userDoc().role == 'teacher' &&
+        userDoc().status == 'approved';
+    }
+    // Any teacher-role account (incl. pending, needed for the
+    // duplicate class-teacher check during registration) may read
+    // user profiles.
+    function hasTeacherRole() {
       return request.auth != null && userDoc().role == 'teacher';
     }
     function isStudent() {
@@ -87,8 +97,15 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      // Any signed-in user can read profiles (needed for dashboards/queries).
-      allow read: if request.auth != null;
+      // Profiles are visible to admins and teachers (needed for student
+      // lists / approval queues); everyone else reads only their own.
+      // Exception: a signed-in user with NO profile doc yet is inside the
+      // registration flow (e.g. the duplicate class-teacher check runs
+      // before the `users` doc is written) and must be able to query.
+      allow read: if request.auth != null && (
+        request.auth.uid == uid || isAdmin() || hasTeacherRole() ||
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+      );
 
       // Users may only create their own profile, always as pending.
       allow create: if request.auth != null &&
@@ -96,11 +113,14 @@ service cloud.firestore {
         request.resource.data.status == 'pending' &&
         request.resource.data.role in ['student', 'teacher'];
 
-      // Students may update only their own name/mobile fields.
+      // Students may update only their own profile fields
+      // (name, mobile, photoUrl, preferredLanguage, fcmTokens).
       allow update: if request.auth != null && (
         (request.auth.uid == uid &&
          request.resource.data.diff(resource.data).affectedKeys()
-           .hasOnly(['name', 'mobile'])) ||
+           .hasOnly(['name', 'mobile', 'photoUrl',
+                     'preferredLanguage', 'fcmTokens',
+                     'fcmPlatform'])) ||
         (isAdmin() &&
          resource.data.role == 'teacher' &&
          request.resource.data.diff(resource.data).affectedKeys()
@@ -113,6 +133,24 @@ service cloud.firestore {
            .hasOnly(['status']))
       );
 
+      allow delete: if false;
+    }
+
+    // Per-device login sessions / login history.
+    match /user_sessions/{id} {
+      // Users manage only their own session docs.
+      allow read: if request.auth != null && (
+        isAdmin() || request.auth.uid == resource.data.userUid
+      );
+      allow create: if request.auth != null &&
+        request.resource.data.userUid == request.auth.uid;
+      // Self-update limited to session lifecycle fields — this is what
+      // "logout all devices" uses to revoke other sessions.
+      allow update: if request.auth != null && (
+        request.auth.uid == resource.data.userUid &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['logoutAt', 'lastSeen', 'revoked',
+                    'terminatedAt']));
       allow delete: if false;
     }
   }

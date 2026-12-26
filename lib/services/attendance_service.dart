@@ -123,6 +123,38 @@ class AttendanceService {
     await batch.commit();
   }
 
+  /// Sends an in-app notification to each student whose attendance
+  /// status changed for a session. Caller passes only students whose
+  /// status *changed* to avoid duplicate notifications on re-saves.
+  static Future<void> notifySessionStatus({
+    required AppUser teacher,
+    required String subject,
+    required String date,
+    required String division,
+    required Map<AppUser, String> updates, // student -> new status
+  }) async {
+    if (updates.isEmpty) return;
+    final batch = _db.batch();
+    for (final e in updates.entries) {
+      final status = e.value;
+      final label = status == 'absent'
+          ? 'Absent'
+          : status == 'late'
+              ? 'Late'
+              : 'Present';
+      batch.set(_db.collection(_notifCol).doc(), {
+        'userUid': e.key.uid,
+        'title': 'Attendance: $label',
+        'body': 'You were marked $label for $subject on $date '
+            '(${teacher.name}, Division $division).',
+        'type': 'attendance_marked',
+        'read': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  }
+
   /// Base query builder used by reports and student profile.
   static Query<Map<String, dynamic>> recordsQuery({
     String? department,

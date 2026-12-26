@@ -21,6 +21,7 @@ class _AttendanceTabState extends State<AttendanceTab> {
   String _division = '';
   List<AppUser> _students = [];
   final Map<String, String> _status = {};
+  Map<String, String> _existing = {};
   bool _loading = false;
   bool _saving = false;
   bool _loaded = false;
@@ -95,6 +96,7 @@ class _AttendanceTabState extends State<AttendanceTab> {
       );
       setState(() {
         _students = students;
+        _existing = Map.of(existing);
         _status
           ..clear()
           ..addEntries(students.map(
@@ -121,6 +123,24 @@ class _AttendanceTabState extends State<AttendanceTab> {
         statuses: _status,
         students: _students,
       );
+      // Notify students whose status changed (esp. newly absent).
+      final changed = <AppUser, String>{};
+      for (final s in _students) {
+        final now = _status[s.uid];
+        if (now != null &&
+            now != 'present' &&
+            now != _existing[s.uid]) {
+          changed[s] = now;
+        }
+      }
+      // ignore: unawaited_futures
+      AttendanceService.notifySessionStatus(
+        teacher: widget.teacher,
+        subject: _subject,
+        date: _fmt(_date),
+        division: _division,
+        updates: changed,
+      ).catchError((_) {});
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Attendance saved.')));

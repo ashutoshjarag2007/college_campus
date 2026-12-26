@@ -21,6 +21,7 @@ class AppUser {
   final String department;
   final String? mobile;
   final String? photoUrl;
+  final String? preferredLanguage;
 
   const AppUser({
     required this.uid,
@@ -37,6 +38,7 @@ class AppUser {
     this.department = 'CSE',
     this.mobile,
     this.photoUrl,
+    this.preferredLanguage,
   });
 
   bool get isClassTeacher =>
@@ -63,6 +65,7 @@ class AppUser {
       department: d['department'] ?? 'CSE',
       mobile: d['mobile'],
       photoUrl: d['photoUrl'],
+      preferredLanguage: d['preferredLanguage'],
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:college_campus/l10n/app_localizations.dart';
 import 'package:college_campus/models/app_user.dart';
 import 'package:college_campus/services/auth_service.dart';
 import 'package:college_campus/screens/register_screen.dart';
@@ -8,6 +9,7 @@ import 'package:college_campus/screens/admin_dashboard.dart';
 import 'package:college_campus/screens/pending_approval_screen.dart';
 import 'package:college_campus/screens/role_selection_screen.dart'
     show kCollegeName;
+import 'package:college_campus/widgets/role_guard.dart';
 
 class LoginScreen extends StatefulWidget {
   final UserRole role;
@@ -24,8 +26,14 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _loading = false;
   bool _obscure = true;
 
-  String get _roleName => widget.role.name[0].toUpperCase() +
-      widget.role.name.substring(1);
+  String _roleName(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return switch (widget.role) {
+      UserRole.admin => l10n.admin,
+      UserRole.teacher => l10n.teacher,
+      UserRole.student => l10n.student,
+    };
+  }
 
   @override
   void dispose() {
@@ -42,7 +50,9 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
       if (user.role != widget.role) {
         await AuthService.signOut();
-        _toast('This account is not registered as ${_roleName.toLowerCase()}.');
+        if (!mounted) return;
+        _toast(AppLocalizations.of(context)
+            .notRegisteredAs(_roleName(context).toLowerCase()));
         return;
       }
       if (user.status != UserStatus.approved) {
@@ -65,7 +75,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _openDashboard(AppUser user) {
-    Widget page;
+    final Widget page;
     switch (user.role) {
       case UserRole.admin:
         page = const AdminDashboard();
@@ -76,7 +86,9 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(builder: (_) => page),
+      MaterialPageRoute(
+          builder: (_) =>
+              RoleGuard(expectedRole: user.role, child: page)),
       (_) => false,
     );
   }
@@ -88,9 +100,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final canRegister = widget.role != UserRole.admin;
     return Scaffold(
-      appBar: AppBar(title: Text('$_roleName Login')),
+      appBar: AppBar(title: Text(l10n.roleLogin(_roleName(context)))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
@@ -138,20 +151,20 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextFormField(
                     controller: _emailCtrl,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      prefixIcon: Icon(Icons.email_outlined),
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: l10n.email,
+                      prefixIcon: const Icon(Icons.email_outlined),
+                      border: const OutlineInputBorder(),
                     ),
                     validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Enter email' : null,
+                        (v == null || v.trim().isEmpty) ? l10n.enterEmail : null,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _passCtrl,
                     obscureText: _obscure,
                     decoration: InputDecoration(
-                      labelText: 'Password',
+                      labelText: l10n.password,
                       prefixIcon: const Icon(Icons.lock_outline),
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
@@ -163,7 +176,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     validator: (v) =>
-                        (v == null || v.isEmpty) ? 'Enter password' : null,
+                        (v == null || v.isEmpty) ? l10n.enterPassword : null,
                   ),
                   const SizedBox(height: 24),
                   FilledButton(
@@ -173,7 +186,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             height: 20,
                             width: 20,
                             child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('Login'),
+                        : Text(l10n.login),
                   ),
                   if (canRegister) ...[
                     const SizedBox(height: 16),
@@ -184,7 +197,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             builder: (_) =>
                                 RegisterScreen(role: widget.role)),
                       ),
-                      child: Text('New ${_roleName.toLowerCase()}? Register'),
+                      child: Text(l10n.newUserRegister(
+                          _roleName(context).toLowerCase())),
                     ),
                   ],
                 ],
